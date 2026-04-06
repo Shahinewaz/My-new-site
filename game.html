@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="en" style="scroll-behavior: smooth;">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+  <title>Aviator Game</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+
+  <style>
+    /* --- আপনার দেওয়া অরিজাল CSS হুবহু রাখা হয়েছে --- */
+    * { 
+        margin:0; 
+        padding:0; 
+        box-sizing:border-box; 
+        font-family:'Segoe UI',sans-serif;
+        -webkit-tap-highlight-color: transparent;
+        -webkit-touch-callout: none;
+    }
+    
+    button, input, div, span, i {
+        outline: none !important;
+    }
+
+    button:active, .quick-bet-btn:active, .toggle-switch:active {
+        background-color: transparent;
+    }
+
+    html,body { margin:0; padding:0; min-height:100vh; overflow-y:auto; background:#000; color:#fff; }
+    body { display:flex; flex-direction:column; }
+    .banner { height:40px; background:#111; display:flex; align-items:center; justify-content:space-between; padding:0 20px; box-shadow:0 2px 10px rgba(0,0,0,0.2); }
+    .logo-img { height:28px; width:auto; }
+    .balance { font-size:15px; font-weight:800; }
+    .amount { color:#0f0; }
+    .currency { color:#666; }
+    .history-bar { height:30px; background:#111; color:#aaa; font-size:13px; display:flex; align-items:center; justify-content:flex-start; padding:0 20px; border-bottom:1px solid #333; position:relative; overflow:hidden; }
+    .history-content { flex:1; display:flex; align-items:center; white-space:nowrap; overflow:hidden; margin-right:40px; direction:rtl; }
+    .history-items-container { display:flex; gap:30px; overflow:hidden; flex-shrink:0; direction:ltr; transition:transform 0.4s ease; }
+    .history-icon { position:absolute; right:20px; top:50%; transform:translateY(-50%); z-index:10; cursor:pointer; background:#111; padding:0 5px; font-size:16px; }
+    .history-icon:hover { color:#fff; }
+    @keyframes zoomIn { 0% { transform:scale(0); opacity:0; } 70% { transform:scale(1.3); opacity:1; } 100% { transform:scale(1); } }
+    .history-item { display:inline-block; font-weight:900; animation: zoomIn 0.4s ease-out forwards; flex-shrink:0; }
+    .history-popup { position:fixed; top:20%; left:50%; transform:translate(-50%,-50%) scale(0); width:320px; max-height:70vh; background:#111; border:2px solid #444; border-radius:16px; z-index:9999; overflow:hidden; box-shadow:0 0 30px rgba(0,0,0,0.5); transition:transform 0.3s ease; }
+    .history-popup.show { transform:translate(-50%,-50%) scale(1); }
+    .popup-header { padding:12px 166px; background:#222; color:#fff; font-weight:800; display:flex; justify-content:space-between; align-items:center; }
+    .close-popup { background:none; border:none; color:#aaa; font-size:20px; cursor:pointer; }
+    .popup-body { padding:16px; max-height:50vh; overflow-y:auto; display:flex; flex-wrap:wrap; gap:8px; justify-content:center; }
+    .popup-item { padding:6px 10px; border-radius:8px; font-weight:900; font-size:13px; min-width:60px; text-align:center; }
+    .low { background:#001a1a; color:#00ffff; border:1px solid #00ffff; }
+    .mid { background:#330000; color:#ff4444; border:1px solid #c80000; }
+    .high { background:#330019; color:#ff69b4; border:1px solid #ff69b4; }
+
+    .space-box { height:225px; position:relative; margin:2px -1px; background: url('background.svg') no-repeat -540px -325px; background-size: 290%; overflow:hidden; border:1px solid #444; border-radius:16px; box-shadow:0 4px 15px rgba(0,0,0,0.3); }
+
+    .plane { position: absolute; bottom: -32px; left: -40px; width: 235px; height: auto; z-index: 15; opacity: 0; transition: opacity 0.2s ease; transform-origin: center; }
+    .plane.visible { opacity: 1; }
+    #chart-svg { position: absolute; bottom: 0; left:-15px; width: 100%; height: 100%; pointer-events: none; z-index: 10; }
+    #curve-path { fill: url(#curveGradient); stroke: #ff0000; stroke-width: 4; stroke-linecap: round; }
+
+    .center-logo { position:absolute; top:30%; left:51%; transform:translate(-50%,-50%); width:170px; height:80px;  }
+    .center-logo.hide { opacity:0; transform:translate(-50%,-50%) scale(0.7); }
+    .center-logo img { width:100%; height:100%; object-fit:cover; margin-top:-9px; }
+    
+    .loading-container { position: absolute; bottom: 117px; left: 50%; transform: translateX(-50%); width: 200px; z-index: 9; opacity: 0; transition: opacity 0.5s ease; }
+    .loading-bar { background:#25282F;width: 100%; height: 4px; border: 2px; border-radius: 10px; overflow: hidden; direction: ltr; }
+    .loading-fill { width: 0%; height: 100%; background: linear-gradient(90deg, #E50539); border-radius: 8px; }
+    @keyframes loadingRightToLeft { 0% { width: 0%; } 100% { width: 100%; } }
+
+    .show-loading .loading-container { opacity: 1; }
+    
+    .flew-away { position: absolute; top: 20%; left: 50%; transform: translateX(-50%); font-size: 20px; font-weight: 400; color: white; z-index: 12; letter-spacing: 1px; white-space: nowrap; opacity: 0; transition: opacity 0.3s ease; }
+    .flew-away.show { opacity: 1; }
+    .multiplier { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 70px; font-weight: 950; color: white; z-index: 11; letter-spacing: 1px; opacity: 0; transition: opacity 0.3s ease, color 0.2s ease;  }
+    .multiplier.show { opacity: 1; }
+    .multiplier.crashed { color: #ff0000; }
+
+    .control-box { height:150px; background:#1B1C1E; margin:0 1px 94px 2px; border-radius:14px; display:flex; flex-direction:column; align-items:center; position:relative; transition:height .3s; }
+    .control-box.auto-mode { height:185px; }
+    #controlBox2 { margin-top: -90px !important; z-index: 4; }
+    .underline { width:100%; height:1px; background:#000; margin:21px 0 5px; display:none; opacity:0; }
+    .control-box.auto-mode .underline { display:block; opacity:1; }
+    .auto-options { width:100%; display:flex; justify-content:space-between; gap:8px; margin-top:1px; opacity:0; pointer-events:none; padding:0 15px; font-size:12px; }
+    .control-box.auto-mode .auto-options { opacity:1; pointer-events:auto; }
+    
+    .toggle-group { display:flex; align-items:center; gap:8px; }
+    .toggle-label { font-size:12px; font-weight:300; color:#CCCCCC; }
+    .toggle-switch { width:32px; height:18px; background:#000; border-radius:50px; position:relative; cursor:pointer; transition:background .3s; }
+    .toggle-switch.active { background:black; }
+    .toggle-circle { width:14px; height:14px; background:white; border-radius:50%; position:absolute; top:2px; left:2px; transition:left .3s; }
+    .toggle-switch.active .toggle-circle { left:16px; }
+    
+    .cashout-box { background:#000; padding:1px 4px; border-radius:50px; display:flex; align-items:center; gap:6px; min-width:80px; justify-content:center; }
+    .cashout-input { background:transparent; border:none; color:White; font-size:12px; font-weight:750; text-align:center; width:50px; outline:none; }
+    .cashout-input:disabled { color:#888; pointer-events:none; }
+    .close-btn { width:15px; height:15px; border-radius:50%; background:#444; color:white; font-size:12px; border:none; cursor:pointer; display:flex; align-items:center; justify-content:center; }
+    
+    .inner-button-box { background:#000; padding:4px 7px; border-radius:50px; margin-top:4px; display:flex; gap:15px; }
+    .btn { padding:0 10px; font-size:12px; font-weight:300; border:none; border-radius:50px; cursor:pointer; min-width:90px; background:black; color:#666; }
+    .btn.active { background:#444 !important; color:white !important; border:2px solid #444 !important; }
+    
+    .amount-control { background:#000; padding:4px 7px; border-radius:70px; display:flex; align-items:center; gap:5px; margin-top:15px; margin-left:-25px; margin-right:185px; }
+    .circle-btn { width:20px; height:20px; border-radius:50%; background:#444; color:white; font-size:16px; border:none; cursor:pointer; display:flex; align-items:center; justify-content:center; }
+    .circle-btn.disabled { background:#222; color:#555; pointer-events:none; }
+    .amount-input { background:transparent; border:none; color:#CCCCCC; font-size:16px; font-weight:800; text-align:center; width:60px; outline:none; }
+    
+    .quick-bet-group { display:flex; flex-direction:column; gap:5px; margin-top:10px; align-items:flex-end; margin-right:210px; position:relative; }
+    .quick-bet-row { display:flex; gap:10px; justify-content:flex-end; }
+    .quick-bet-btn { background:#111; color:#8A8A8A; padding:3px 9px; border-radius:15px; font-size:12px; font-weight:700; cursor:pointer; min-width:60px; text-align:center; }
+    .quick-bet-btn.active { background:#CB0119; color:white; }
+    
+    .big-bet-btn { position:absolute; right:-210px; top:15%; transform:translateY(-50%); width:190px; height:82px; background:#27A80B; border: 0.6px solid white;border-radius:15px; color:#F1FFF0; font-size:2px; display:flex; flex-direction:column; align-items:center; justify-content:center; cursor:pointer;  }
+    .big-bet-btn.betting { background:#CC011B; }
+    .big-bet-btn.cashout { background: #D17108 !important; color: #ffffff !important; font-weight: 900; }
+    .big-bet-btn .bet-text { font-size:22px; font-weight:500; color:#F1FFF0;}
+    .big-bet-btn .waiting-text { font-size:14px;font-weight:850;margin-top:4px; display:none;color:#FFB5BD; }
+    .big-bet-btn.betting .waiting-text { display:block; }
+    .big-bet-btn span { font-size:24px; margin-top:4px; display:block; }
+    .big-bet-btn.betting span, .big-bet-btn.cashout span { display:none; }
+    .big-bet-btn .profit { font-size:23px; color:#FBFAF6; margin-top:2px; font-weight:450; display:none; }
+    .big-bet-btn.cashout .profit { display:block; }
+
+    .betting-section { background: #141516; margin: -90px 2px; border-radius: 12px; overflow: hidden; border: 1px solid #333; }
+    .list-header { padding: 10px 15px; background: #1b1c1e; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #333; }
+    .all-bets-title { font-size: 12px; font-weight: 700; color: #fff; text-transform: uppercase; }
+    .total-bets-count { color: #28a745; font-size: 12px; font-weight: 900; }
+    .list-table-header { display: grid; grid-template-columns: 1.5fr 1fr 1fr 1fr; padding: 8px 15px; font-size: 10px; color: #777; font-weight: 600; text-transform: uppercase; }
+    .bet-rows-container { max-height: 400px; overflow-y: auto; scroll-behavior: smooth; }
+    .bet-row { display: grid; grid-template-columns: 1.5fr 1fr 1fr 1fr; padding: 8px 15px; font-size: 11px; border-bottom: 1px solid #1f2022; align-items: center; transition: background 0.3s; }
+    .bet-row.cashed-out { background: rgba(40, 167, 69, 0.08); }
+    .user-info { display: flex; align-items: center; gap: 8px; }
+    .user-avatar { width: 18px; height: 18px; border-radius: 50%; background: #444; font-size: 10px; display: flex; align-items: center; justify-content: center; color: #fff; text-transform: uppercase; }
+    .user-name { color: #aaa; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .bet-amt { color: #fff; font-weight: 600; }
+    .bet-mult { color: #777; padding: 2px 6px; border-radius: 20px; font-size: 10px; text-align: center; font-weight: 900; }
+    .bet-mult.win { color: #913ef8;  }
+    .bet-payout { color: #fff; font-weight: 700; text-align: right; }
+  </style>
+</head>
+<body>
+    <div class="banner">
+    <img src="https://i.ibb.co.com/Y4KkFgL4/20230421-120410-ee3fdc315654b001845a0e1ddbe4a756.jpg" alt="Logo" class="logo-img">
+    <div class="balance"><span class="amount" id="balanceAmount">0.00</span> <span class="currency">BDT</span></div>
+  </div>
+
+  <div class="history-bar">
+    <div class="history-content">
+      <div class="history-items-container" id="historyItemsContainer"></div>
+    </div>
+    <i class="fas fa-clock-rotate-left history-icon" id="historyIcon"></i>
+  </div>
+
+  <div class="history-popup" id="historyPopup">
+    <div class="popup-header">
+      <span>Crash History</span>
+      <button class="close-popup" id="closePopup">×</button>
+    </div>
+    <div class="popup-body" id="popupBody"></div>
+  </div>
+
+  <div class="space-box" id="space">
+    <svg id="chart-svg">
+      <defs>
+        <linearGradient id="curveGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" style="stop-color:rgba(255, 0, 0, 0.4); stop-opacity:1" />
+          <stop offset="100%" style="stop-color:rgba(255, 0, 0, 0); stop-opacity:0" />
+        </linearGradient>
+      </defs>
+      <path id="curve-path" d="M 0 225" fill="url(#curveGradient)" />
+    </svg>
+    <img id="plane" src="plane.svg" alt="Plane" class="plane">
+    <div class="flew-away" id="flewAway">FLEW Away!</div>
+    <div class="multiplier" id="multiplier"></div>
+    <div class="center-logo" id="ufcLogo">
+      <img src="https://i.ibb.co.com/wZ5ZQgts/unnamed-2-removebg-preview.png" alt="UFC Aviator">
+    </div>
+    <div class="loading-container">
+      <div class="loading-bar"><div class="loading-fill" id="fill"></div></div>
+    </div>
+  </div>
+
+  <div class="control-box" id="controlBox">
+    <div class="inner-button-box">
+      <button class="btn btn-bet active" id="betBtn">Bet</button>
+      <button class="btn btn-auto" id="autoBtn">Auto</button>
+    </div>
+    <div class="amount-control">
+      <button class="circle-btn" id="decrease">-</button>
+      <input type="text" class="amount-input" id="betAmount" value="1.00" maxlength="8">
+      <button class="circle-btn" id="increase">+</button>
+    </div>
+    <div class="quick-bet-group">
+      <div class="quick-bet-row">
+        <div class="quick-bet-btn" data-value="100">100</div>
+        <div class="quick-bet-btn" data-value="200">200</div>
+      </div>
+      <div class="quick-bet-row">
+        <div class="quick-bet-btn" data-value="500">500</div>
+        <div class="quick-bet-btn" data-value="1000">1,000</div>
+      </div>
+      <button class="big-bet-btn" id="bigBetBtn">
+        <div class="bet-text">Bet</div>
+        <div class="waiting-text">Waiting for next round</div>
+        <span id="bigBetAmount">1.00 BDT</span>
+        <div class="profit" id="profitDisplay1">0.00 BDT</div>
+      </button>
+    </div>
+    <div class="underline"></div>
+    <div class="auto-options">
+      <div class="toggle-group"><span class="toggle-label">Auto bet</span>
+        <div class="toggle-switch" id="autoBetToggle"><div class="toggle-circle"></div></div>
+      </div>
+      <div class="toggle-group"><span class="toggle-label">Auto Cash Out</span>
+        <div class="toggle-switch" id="autoCashOutToggle"><div class="toggle-circle"></div></div>
+      </div>
+      <div class="cashout-box">
+        <input type="text" class="cashout-input" id="cashOutInput" value="2.00" maxlength="7" disabled>
+        <button class="close-btn" id="closeCashOut">x</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="control-box" id="controlBox2">
+    <div class="inner-button-box">
+      <button class="btn btn-bet active" id="betBtn2">Bet</button>
+      <button class="btn btn-auto" id="autoBtn2">Auto</button>
+    </div>
+    <div class="amount-control">
+      <button class="circle-btn" id="decrease2">-</button>
+      <input type="text" class="amount-input" id="betAmount2" value="1.00" maxlength="8">
+      <button class="circle-btn" id="increase2">+</button>
+    </div>
+    <div class="quick-bet-group">
+      <div class="quick-bet-row">
+        <div class="quick-bet-btn" data-value="100">100</div>
+        <div class="quick-bet-btn" data-value="200">200</div>
+      </div>
+      <div class="quick-bet-row">
+        <div class="quick-bet-btn" data-value="500">500</div>
+        <div class="quick-bet-btn" data-value="1000">1,000</div>
+      </div>
+      <button class="big-bet-btn" id="bigBetBtn2">
+        <div class="bet-text">Bet</div>
+        <div class="waiting-text">Waiting for next round</div>
+        <span id="bigBetAmount2">1.00 BDT</span>
+        <div class="profit" id="profitDisplay2">0.00 BDT</div>
+      </button>
+    </div>
+    <div class="underline"></div>
+    <div class="auto-options">
+      <div class="toggle-group"><span class="toggle-label">Auto bet</span>
+        <div class="toggle-switch" id="autoBetToggle2"><div class="toggle-circle"></div></div>
+      </div>
+      <div class="toggle-group"><span class="toggle-label">Auto Cash Out</span>
+        <div class="toggle-switch" id="autoCashOutToggle2"><div class="toggle-circle"></div></div>
+      </div>
+      <div class="cashout-box">
+        <input type="text" class="cashout-input" id="cashOutInput2" value="2.00" maxlength="7" disabled>
+        <button class="close-btn" id="closeCashOut2">x</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="betting-section">
+    <div class="list-header">
+      <div class="all-bets-title">All Bets</div>
+      <div class="total-bets-count" id="totalBetsCount">428</div>
+    </div>
+    <div class="list-table-header">
+      <span>User</span>
+      <span>Bet, BDT</span>
+      <span>Mult.</span>
+      <span style="text-align: right;">Cash out</span>
+    </div>
+    <div class="bet-rows-container" id="betRowsContainer"></div>
+  </div>
+
+  <script>
+    // --- Firebase Initialization ---
+    const firebaseConfig = {
+      apiKey: "AIzaSyCay0IbGZSP6nrpzkzRGyNTp-YroA-IrWs",
+      authDomain: "avaitor-games.firebaseapp.com",
+      projectId: "avaitor-games",
+      databaseURL: "https://avaitor-games-default-rtdb.firebaseio.com",
+      storageBucket: "avaitor-games.firebasestorage.app",
+      messagingSenderId: "531496387008",
+      appId: "1:531496387008:web:33e9e1876c33bc52ab8825"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const database = firebase.database();
+    const auth = firebase.auth();
+
+    // --- REAL-TIME USER DATA & ADMIN SYNC ---
+    let currentUserId = null;
+    let currentUsername = "User"; 
+    let balance = 0.00;
+    const balanceEl = document.getElementById('balanceAmount');
+
+    auth.onAuthStateChanged((user) => {
+        if (user) {
+            currentUserId = user.uid;
+            database.ref('users/' + currentUserId).on('value', (snapshot) => {
+                const data = snapshot.val();
+                if (data) {
+                    balance = parseFloat(data.balance || 0);
+                    currentUsername = data.username || "User";
+                    balanceEl.textContent = balance.toFixed(2);
+                }
+            });
+        }
+    });
+
+    function updateDatabaseBalance() {
+        if (currentUserId) {
+            database.ref('users/' + currentUserId).update({ balance: parseFloat(balance.toFixed(2)) });
+        }
+    }
+
+    // Admin-Side Next Crash Monitor
+    let adminCrashPoint = null;
+    database.ref('gameControl/nextCrash').on('value', (snapshot) => { adminCrashPoint = snapshot.val(); });
+
+    // Sync Active Bet to Admin Panel
+    function syncBetToAdmin(boxId, amount, status) {
+        if (!currentUserId) return;
+        const betRef = database.ref('currentBets/' + currentUserId + '_' + boxId);
+        if (status === 'placed') {
+            betRef.set({ username: currentUsername, amount: amount.toFixed(2), timestamp: Date.now() });
+        } else {
+            betRef.remove();
+        }
+    }
+
+    // --- Audio ---
+    const bgMusic = new Audio('background.mp3');
+    const startSound = new Audio('start game.mp3');
+    const cashoutSound = new Audio('Cashout.mp3');
+    const crashSound = new Audio('plane crash.mp3');
+    bgMusic.loop = true;
+    bgMusic.volume = 0.5;
+
+    function playSfx(audio) { audio.currentTime = 0; audio.play().catch(e => {}); }
+    window.addEventListener('click', () => { bgMusic.play().catch(e => {}); }, { once: true });
+
+    // --- DOM Elements ---
+    const multiplier = document.getElementById('multiplier');
+    const flewAway = document.getElementById('flewAway');
+    const historyItemsContainer = document.getElementById('historyItemsContainer');
+    const historyPopup = document.getElementById('historyPopup');
+    const popupBody = document.getElementById('popupBody');
+    const spaceBox = document.querySelector('.space-box');
+    const ufcLogo = document.getElementById('ufcLogo');
+    const fill = document.getElementById('fill');
+    const plane = document.getElementById('plane');
+    const curvePath = document.getElementById('curve-path');
+    const betRowsContainer = document.getElementById('betRowsContainer');
+
+    // --- Fake Betting System ---
+    const fakeNames = ["Naimun", "Ariful", "Sohan", "Mitu", "Raihan", "Tanvir", "Anika", "Sakib", "Joy", "Emon", "Rakib", "Sumon", "Faruk", "Liton", "Hridoy"];
+    let activeFakeBets = [];
+
+    function generateFakeBets() {
+      let html = ''; activeFakeBets = [];
+      let count = Math.floor(Math.random() * 15) + 20; 
+      document.getElementById('totalBetsCount').textContent = count + 380;
+      for(let i=0; i<count; i++) {
+        let name = fakeNames[Math.floor(Math.random() * fakeNames.length)] + "***";
+        let amount = (Math.random() * 500 + 100).toFixed(2);
+        html += `<div class="bet-row" id="fake-row-${i}"><div class="user-info"><div class="user-avatar">${name[0]}</div><span class="user-name">${name}</span></div><div class="bet-amt">${amount}</div><div class="bet-mult" id="fake-mult-${i}">-</div><div class="bet-payout" id="fake-pay-${i}">-</div></div>`;
+        activeFakeBets.push({ index: i, amount: parseFloat(amount), cashed: false, target: (Math.random() * 4.0 + 1.1).toFixed(2) });
+      }
+      betRowsContainer.innerHTML = html;
+    }
+
+    function addRealBetToList(amount) {
+      const rowId = "real-user-bet-" + Date.now();
+      const newRow = `<div class="bet-row" id="${rowId}" style="border-left: 2px solid #28a745;"><div class="user-info"><div class="user-avatar" style="background:#28a745">U</div><span class="user-name">You</span></div><div class="bet-amt">${parseFloat(amount).toFixed(2)}</div><div class="bet-mult" id="mult-${rowId}">-</div><div class="bet-payout" id="pay-${rowId}">-</div></div>`;
+      betRowsContainer.insertAdjacentHTML('afterbegin', newRow);
+      return rowId;
+    }
+
+    function updateFakeCashouts(currentMult) {
+      activeFakeBets.forEach(bet => {
+        if(!bet.cashed && currentMult >= bet.target) {
+          bet.cashed = true;
+          const row = document.getElementById(`fake-row-${bet.index}`);
+          if(row) { row.classList.add('cashed-out'); document.getElementById(`fake-mult-${bet.index}`).textContent = bet.target + 'x'; document.getElementById(`fake-pay-${bet.index}`).textContent = (bet.amount * bet.target).toFixed(2); }
+        }
+      });
+    }
+
+    // --- Game Engine ---
+    let gameInProgress = false;
+    let isLoaderActive = false;
+    let crashHistory = [];
+
+    const boxes = [
+      { id: 1, pre: '', reservedBet: false, betAmount: 1.00, profit: 0, profitEl: document.getElementById('profitDisplay1'), autoBet: false, autoCashOut: false, cashOutValue: 2.00, betPlaced: false, rowId: null },
+      { id: 2, pre: '2', reservedBet: false, betAmount: 1.00, profit: 0, profitEl: document.getElementById('profitDisplay2'), autoBet: false, autoCashOut: false, cashOutValue: 2.00, betPlaced: false, rowId: null }
+    ];
+
+    function startNewRound() {
+      gameInProgress = false;
+      multiplier.textContent = ''; multiplier.classList.remove('show', 'crashed'); flewAway.classList.remove('show');
+      spaceBox.classList.add('show-loading'); ufcLogo.classList.remove('hide');
+      isLoaderActive = true; plane.classList.remove('visible'); plane.style.opacity = '0';
+      curvePath.setAttribute('d', 'M 0 225'); generateFakeBets();
+      
+      fill.style.animation = 'none'; void fill.offsetWidth;
+      fill.style.animation = 'loadingRightToLeft 5s linear forwards';
+
+      boxes.forEach(box => {
+        const btn = document.getElementById(`bigBetBtn${box.pre}`);
+        if (box.autoBet && !box.betPlaced) {
+            let amt = parseFloat(document.getElementById(`betAmount${box.pre}`).value) || 1.00;
+            if (amt <= balance) { box.betAmount = amt; box.reservedBet = true; btn.classList.add('betting'); }
+        }
+        if (box.reservedBet) {
+            if (box.betAmount <= balance) {
+                balance -= box.betAmount; updateDatabaseBalance();
+                box.betPlaced = true; box.reservedBet = false;
+                btn.querySelector('.bet-text').textContent = 'Cancel'; btn.querySelector('.waiting-text').style.display = 'none';
+                box.rowId = addRealBetToList(box.betAmount);
+                syncBetToAdmin(box.id, box.betAmount, 'placed');
+                disableControls(box.id, true);
+            } else { resetBigBetButton(box.id); }
+        }
+      });
+
+      setTimeout(() => {
+        isLoaderActive = false; spaceBox.classList.remove('show-loading'); ufcLogo.classList.add('hide');
+        plane.style.transition = 'none'; plane.style.transform = 'translate(0px, 0px)';
+        plane.classList.add('visible'); plane.style.opacity = '1';
+        playSfx(startSound);
+
+        boxes.forEach(box => {
+          if (box.betPlaced) {
+            const btn = document.getElementById(`bigBetBtn${box.pre}`);
+            btn.classList.replace('betting', 'cashout'); btn.querySelector('.bet-text').textContent = 'Cash Out';
+            btn.querySelector('.profit').style.display = 'block';
+          }
+        });
+        multiplier.textContent = '1.00x'; multiplier.classList.add('show');
+        gameInProgress = true; startCounting();
+      }, 5000);
+    }
+
+    function startCounting() {
+      let crashAt = adminCrashPoint ? adminCrashPoint : (Math.random() * 5 + 1.1).toFixed(2);
+      if(adminCrashPoint) database.ref('gameControl/nextCrash').set(null);
+      let startTime = performance.now();
+      let current = 1.00;
+      let speed = 0.08;
+
+      const update = (now) => {
+        if (!gameInProgress) return;
+        const elapsed = (now - startTime) / 1000;
+        speed = Math.min(speed + 0.0012 * elapsed * 60, 0.18);
+        current = Math.min(1.00 + speed * elapsed, parseFloat(crashAt));
+        multiplier.textContent = current.toFixed(2) + 'x';
+        updateFakeCashouts(current);
+        let progress = Math.min(elapsed / 7, 1);
+        let x = progress * 210; 
+        let y = -Math.pow(progress, 1.5) * 160;
+        let floatY = progress >= 1 ? Math.sin((now - (startTime + 7000)) / 400) * 8 : 0;
+        plane.style.transform = `translate(${x}px, ${y + floatY}px)`;
+        const currentX = 35 + x + 20;
+        const currentY = 225 + y + floatY - 10;
+        const d = `M 0 225 Q ${35 + x/2} 225 ${currentX} ${currentY} L ${currentX} 225 L 0 225 Z`;
+        curvePath.setAttribute('d', d);
+        boxes.forEach(box => {
+          if (box.betPlaced) {
+            box.profit = (box.betAmount * current).toFixed(2);
+            box.profitEl.textContent = box.profit + ' BDT';
+            if (box.autoCashOut && current >= box.cashOutValue) cashOut(box);
+          }
+        });
+        if (current >= parseFloat(crashAt)) crash(crashAt);
+        else requestAnimationFrame(update);
+      };
+      requestAnimationFrame(update);
+    }
+
+    function crash(val) {
+      gameInProgress = false; playSfx(crashSound);
+      plane.style.transition = 'transform 0.6s ease-in, opacity 0.4s ease';
+      plane.style.transform += ' translate(400px, -250px) scale(0.4)';
+      multiplier.classList.add('crashed'); flewAway.classList.add('show');
+      
+      const span = document.createElement('span'); span.className = 'history-item'; span.textContent = val + 'x';
+      span.style.color = val < 2 ? '#55ABDF' : val <= 10 ? '#7F47C8' : '#A42E9D';
+      historyItemsContainer.prepend(span);
+      
+      boxes.forEach(box => { if (box.betPlaced) { syncBetToAdmin(box.id, 0, 'removed'); resetBigBetButton(box.id); } });
+      setTimeout(startNewRound, 2500);
+    }
+
+    function cashOut(box) {
+      if (!box.betPlaced) return;
+      playSfx(cashoutSound); balance += parseFloat(box.profit); updateDatabaseBalance();
+      syncBetToAdmin(box.id, 0, 'removed');
+      const row = document.getElementById(box.rowId);
+      if(row) { row.classList.add('cashed-out'); document.getElementById(`mult-${box.rowId}`).textContent = multiplier.textContent; document.getElementById(`pay-${box.rowId}`).textContent = box.profit; }
+      resetBigBetButton(box.id);
+    }
+
+    function resetBigBetButton(id) {
+      const box = boxes.find(b => b.id === id);
+      const btn = document.getElementById(`bigBetBtn${box.pre}`);
+      btn.classList.remove('betting', 'cashout'); btn.querySelector('.bet-text').textContent = 'Bet';
+      btn.querySelector('.waiting-text').style.display = 'none'; btn.querySelector('.profit').style.display = 'none';
+      box.betPlaced = false; box.reservedBet = false; box.rowId = null;
+      disableControls(id, false);
+    }
+
+    function disableControls(id, state) {
+      const pre = id === 1 ? '' : id;
+      document.getElementById(`decrease${pre}`).classList.toggle('disabled', state);
+      document.getElementById(`increase${pre}`).classList.toggle('disabled', state);
+      document.getElementById(`betAmount${pre}`).disabled = state;
+    }
+
+    function setupBox(boxId) {
+  const box = boxes.find(b => b.id === boxId);
+  const pre = box.pre;
+  const amtInput = document.getElementById(`betAmount${pre}`);
+  const bigBtn = document.getElementById(`bigBetBtn${pre}`);
+  const bigAmtSpan = document.getElementById(`bigBetAmount${pre}`);
+  
+  const updateBigAmt = () => { 
+    bigAmtSpan.textContent = (parseFloat(amtInput.value) || 0).toFixed(2) + ' BDT'; 
+    box.betAmount = parseFloat(amtInput.value) || 1.00;
+  };
+
+  // Big Bet Button Logic
+  bigBtn.addEventListener('click', () => {
+    if (bigBtn.classList.contains('cashout')) { 
+      cashOut(box); 
+    } 
+    else if (bigBtn.classList.contains('betting')) { 
+      if (box.betPlaced) { 
+        balance += box.betAmount; 
+        updateDatabaseBalance(); 
+        syncBetToAdmin(boxId, 0, 'removed'); 
+      }
+      resetBigBetButton(boxId); 
+    } 
+    else {
+      const amt = parseFloat(amtInput.value); 
+      if (amt > balance) return alert("Low Balance");
+      
+      box.betAmount = amt; 
+      box.reservedBet = true;
+      bigBtn.classList.add('betting'); 
+      bigBtn.querySelector('.bet-text').textContent = 'Cancel';
+      bigBtn.querySelector('.waiting-text').style.display = 'block'; 
+      disableControls(boxId, true);
+      
+      if (isLoaderActive) { 
+        balance -= amt; 
+        updateDatabaseBalance(); 
+        box.betPlaced = true; 
+        box.reservedBet = false; 
+        bigBtn.querySelector('.waiting-text').style.display = 'none'; 
+        box.rowId = addRealBetToList(box.betAmount); 
+        syncBetToAdmin(boxId, amt, 'placed'); 
+      }
+    }
+  });
+
+  // Amount +/- and input
+  document.getElementById(`decrease${pre}`).onclick = () => { 
+    amtInput.value = Math.max(1, (parseFloat(amtInput.value)-1)).toFixed(2); 
+    updateBigAmt(); 
+  };
+  
+  document.getElementById(`increase${pre}`).onclick = () => { 
+    amtInput.value = (parseFloat(amtInput.value)+1).toFixed(2); 
+    updateBigAmt(); 
+  };
+  
+  amtInput.addEventListener('input', updateBigAmt);
+
+  // Auto / Bet Tab Switching
+  document.getElementById(`autoBtn${pre}`).onclick = () => {
+    document.getElementById(`betBtn${pre}`).classList.remove('active');
+    document.getElementById(`autoBtn${pre}`).classList.add('active');
+    document.getElementById(`controlBox${pre}`).classList.add('auto-mode');
+  };
+
+  document.getElementById(`betBtn${pre}`).onclick = () => {
+    if (box.autoBet || box.autoCashOut) {
+      return;
+    }
+    document.getElementById(`autoBtn${pre}`).classList.remove('active');
+    document.getElementById(`betBtn${pre}`).classList.add('active');
+    document.getElementById(`controlBox${pre}`).classList.remove('auto-mode');
+  };
+
+  // ==================== Auto Bet Toggle (নতুন লজিক সহ) ====================
+  document.getElementById(`autoBetToggle${pre}`).onclick = (e) => {
+    const currentAmt = parseFloat(amtInput.value) || 1.00;
+
+    // Balance চেক — যদি ব্যালেন্স না থাকে তাহলে Auto Bet চালু হবে না
+    if (currentAmt > balance) {
+      alert("Not enough balance!");   // অথবা বাংলায়: "ব্যালেন্স যথেষ্ট নেই!"
+      return;   // Auto Bet চালু হবে না
+    }
+
+    box.autoBet = !box.autoBet; 
+    e.currentTarget.classList.toggle('active');
+
+    if (box.autoBet) {
+      // Auto Bet ON → সাইলেন্টলি Auto Mode চালু
+      document.getElementById(`betBtn${pre}`).classList.remove('active');
+      document.getElementById(`autoBtn${pre}`).classList.add('active');
+      document.getElementById(`controlBox${pre}`).classList.add('auto-mode');
+
+      if (!box.betPlaced && !box.reservedBet) {
+        box.reservedBet = true;
+        bigBtn.classList.add('betting');
+        bigBtn.querySelector('.bet-text').textContent = 'Cancel';
+        bigBtn.querySelector('.waiting-text').style.display = 'block';
+        disableControls(boxId, true);
+
+        if (isLoaderActive) {
+          balance -= currentAmt; 
+          updateDatabaseBalance();
+          box.betPlaced = true; 
+          box.reservedBet = false;
+          bigBtn.querySelector('.waiting-text').style.display = 'none';
+          box.rowId = addRealBetToList(currentAmt);
+          syncBetToAdmin(boxId, currentAmt, 'placed');
+        }
+      }
+    } else {
+      // Auto Bet OFF
+      if (box.reservedBet || (box.betPlaced && isLoaderActive)) {
+        if (box.betPlaced) { 
+          balance += box.betAmount; 
+          updateDatabaseBalance(); 
+        }
+        resetBigBetButton(boxId);
+      }
+    }
+  };
+
+  // Auto Cash Out Toggle
+  document.getElementById(`autoCashOutToggle${pre}`).onclick = (e) => { 
+    box.autoCashOut = !box.autoCashOut; 
+    e.currentTarget.classList.toggle('active');
+    document.getElementById(`cashOutInput${pre}`).disabled = !box.autoCashOut;
+  };
+
+  document.getElementById(`cashOutInput${pre}`).onblur = (e) => { 
+    box.cashOutValue = parseFloat(e.target.value) || 2.00; 
+  };
+
+  // Quick Bet Buttons
+  document.querySelectorAll(`#controlBox${pre} .quick-bet-btn`).forEach(btn => { 
+    btn.onclick = () => { 
+      amtInput.value = parseFloat(btn.dataset.value).toFixed(2); 
+      updateBigAmt(); 
+    }; 
+  });
+}
+
+    setupBox(1); setupBox(2);
+    window.addEventListener('load', () => setTimeout(startNewRound, 300));
+  </script>
+</body>
+</html>
